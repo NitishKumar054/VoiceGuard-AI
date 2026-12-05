@@ -1,8 +1,8 @@
 **Submission Header:** Problem 4 – AI Voice Agent Safety & Invariant Verification
-**Candidate Name:** [Nitish Kumar — Verify Full Name]
-**Institution & Roll Identifier:** [College Name | Roll Number]
-**GitHub Repository Link:** [Public GitHub Repository URL]
-**Target Commit Hash:** [Exact 7-to-40 character Git Commit SHA]
+**Candidate Name:** Nitish Kumar
+**Institution & Roll Identifier:** VIT-AP University | 23BCE8852
+**GitHub Repository Link:** https://github.com/NitishKumar054/VoiceGuard-AI
+**Target Commit Hash:** f9d7311dee1c0cc6f123aac4ab6605f15845b720
 
 ---
 

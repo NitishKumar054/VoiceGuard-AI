@@ -2,7 +2,7 @@
 **Candidate Name:** Nitish Kumar
 **Institution & Roll Identifier:** VIT-AP University | 23BCE8852
 **GitHub Repository Link:** https://github.com/NitishKumar054/VoiceGuard-AI
-**Target Commit Hash:** 29cb322503e46ffdbfc4e53090bca79e214bd5c7
+**Target Commit Hash:** f19a50b7c95766af2df4c4ee07e1067dc8bdce8b
 
 ---
 

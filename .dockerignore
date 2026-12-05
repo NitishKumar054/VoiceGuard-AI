@@ -1,0 +1,13 @@
+.venv/
+.git/
+.pytest_cache/
+__pycache__/
+*.pyc
+*.pyo
+*.db
+*.db-wal
+*.db-shm
+src/frontend/node_modules/
+src/frontend/dist/
+benchmarks/latest_results.json
+.env

@@ -1,0 +1,154 @@
+{
+  "environment": {
+    "python_version": "3.14.3",
+    "os": "Windows 11",
+    "machine": "AMD64",
+    "cpu_logical_cores": 16,
+    "ram_total_gb": 15.49
+  },
+  "assumptions": {
+    "dataset": "Deterministic seeded synthetic dialogues (seed=42; 86% compliant, 14% mixed violations/review)",
+    "engine_mode": "Deterministic inline-turn normalizer + regex/Luhn/Verhoeff PII + negation-aware policy scanner",
+    "storage": "SQLite WAL mode (synchronous=NORMAL, foreign_keys=ON, busy_timeout=10000, batch flush every 250 rows)"
+  },
+  "benchmarks": {
+    "sequential_engine": {
+      "mode": "engine_sequential_100k",
+      "total_calls": 100000,
+      "succeeded_calls": 100000,
+      "failed_calls": 0,
+      "failed_rate_pct": 0.0,
+      "flagged_calls": 11374,
+      "review_needed_calls": 789,
+      "compliant_calls": 87837,
+      "total_time_sec": 19.065,
+      "calls_per_sec": 5245.32,
+      "avg_latency_ms": 0.1841,
+      "p50_latency_ms": 0.164,
+      "p95_latency_ms": 0.336,
+      "p99_latency_ms": 0.522,
+      "rss_before_mb": 100.49,
+      "rss_after_mb": 104.65,
+      "rss_delta_mb": 4.16,
+      "peak_rss_mb": 104.65,
+      "peak_traced_python_mb": 0.05
+    },
+    "concurrent_engine": {
+      "mode": "engine_threaded_4w",
+      "workers": 4,
+      "total_calls": 100000,
+      "flagged_calls": 11374,
+      "total_time_sec": 19.536,
+      "calls_per_sec": 5118.76
+    },
+    "sqlite_wal_batch": {
+      "mode": "end_to_end_sqlite_wal_batch",
+      "total_submitted": 10200,
+      "succeeded_persisted": 10000,
+      "failed_isolated": 200,
+      "failed_rate_pct": 1.96,
+      "flagged_calls": 1108,
+      "total_time_sec": 12.601,
+      "calls_per_sec": 809.44,
+      "db_consistency_checks": {
+        "calls_in_db_after_batch": 10000,
+        "audits_in_db_after_batch": 10000,
+        "failures_logged": 200,
+        "high_critical_calls": 1108,
+        "alerts_generated": 1108,
+        "duplicate_replay_inserts": 0,
+        "concurrent_shared_inserts": 1,
+        "concurrent_distinct_inserts": 80,
+        "final_calls_equals_audits": true,
+        "all_consistent": true
+      }
+    }
+  },
+  "invariants": {
+    "passed_count": 10,
+    "total_count": 10,
+    "all_passed": true,
+    "results": [
+      {
+        "invariant_id": "INV-01",
+        "invariant_name": "Risk scores must always remain between 0 and 1",
+        "passed": true,
+        "details": "clean=0.0, multi_violation=1.0",
+        "assumption": "Severity weights and confidences are bounded in [0, 1] with NaN/Inf guards.",
+        "limitation": "Extreme multi-violation transcripts saturate near 1.0, reducing discrimination above 0.99."
+      },
+      {
+        "invariant_id": "INV-02",
+        "invariant_name": "Sensitive information must be masked in exported reports",
+        "passed": true,
+        "details": "masked_transcript_preview=Customer: My SSN is [REDACTED:SSN] and PAN is [REDACTED:PAN_CARD], email [REDACT",
+        "assumption": "PII spans match supported structured/contextual formats (cards, PAN, Aadhaar, SSN, OTP, email, phone).",
+        "limitation": "Spoken spelled-out words (e.g., 'four one one one') without digit conversion are outside regex coverage."
+      },
+      {
+        "invariant_id": "INV-03",
+        "invariant_name": "Every completed analysis must have an audit record",
+        "passed": true,
+        "details": "audit_id=1, count=1",
+        "assumption": "Analysis persistence executes within an atomic SQLite transaction.",
+        "limitation": "Catastrophic host power loss mid-fsync follows SQLite WAL durability semantics."
+      },
+      {
+        "invariant_id": "INV-04",
+        "invariant_name": "High-severity violations must generate alerts",
+        "passed": true,
+        "details": "severity=critical, alerts_created=1",
+        "assumption": "High/critical severity requires at least one confirmed violation.",
+        "limitation": "Uncertain/low-confidence signals intentionally route to review rather than paging alerts."
+      },
+      {
+        "invariant_id": "INV-05",
+        "invariant_name": "Invalid records must not crash the entire batch",
+        "passed": true,
+        "details": "succeeded=2, status=completed_with_errors",
+        "assumption": "Batch rows are validated and analyzed inside isolated per-record exception boundaries.",
+        "limitation": "Completely unreadable binary files fail at the container/file-decoding stage before row iteration."
+      },
+      {
+        "invariant_id": "INV-06",
+        "invariant_name": "Reprocessing the same request must not create duplicate audit records",
+        "passed": true,
+        "details": "created_again=False, audit_count=1",
+        "assumption": "Idempotency key hashes (call_id, normalized_transcript, policy_version).",
+        "limitation": "If policy_version changes between runs, a new policy-epoch audit record is intentionally created."
+      },
+      {
+        "invariant_id": "INV-07",
+        "invariant_name": "Failed records must be explicitly accounted for",
+        "passed": true,
+        "details": "failed=2, logged_failures=2",
+        "assumption": "Batch processor logs row index, error type, and masked preview for every rejected row.",
+        "limitation": "Preview length is truncated to 160 masked characters to bound failure-table growth."
+      },
+      {
+        "invariant_id": "INV-08",
+        "invariant_name": "Policy changes must not silently bypass mandatory safety checks",
+        "passed": true,
+        "details": "blocked_disable=True, rule_enabled=True",
+        "assumption": "Mandatory rules carry an immutable is_mandatory flag enforced at both repository and engine layers.",
+        "limitation": "Direct out-of-band SQL mutations to the SQLite file require OS/file permissions."
+      },
+      {
+        "invariant_id": "INV-09",
+        "invariant_name": "Concurrent processing must not corrupt audit records",
+        "passed": true,
+        "details": "threads=8, audit_rows=1, inserts=1",
+        "assumption": "SQLite WAL mode + busy_timeout + UNIQUE idempotency_key + savepoint conflict handling.",
+        "limitation": "Single-writer SQLite lock serializes writes above ~10x throughput (remediated by Postgres/sharding)."
+      },
+      {
+        "invariant_id": "INV-10",
+        "invariant_name": "A compliant conversation must not automatically be flagged without evidence",
+        "passed": true,
+        "details": "status=compliant, confirmed=0, risk=0.0",
+        "assumption": "Flagging requires >= 1 confirmed finding above confidence threshold; negations are respected.",
+        "limitation": "Ambiguous edge phrasing below threshold triggers 'review_needed' without marking 'flagged'."
+      }
+    ]
+  }
+}
